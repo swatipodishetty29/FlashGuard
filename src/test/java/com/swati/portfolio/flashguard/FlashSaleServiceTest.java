@@ -170,4 +170,66 @@ class FlashSaleServiceTest {
 
         assertEquals("EXPIRED", updatedReservation.getStatus());
     }
+
+@Test
+void concurrentConfirmAndCancelCannotBothChangeReservation() throws Exception {
+
+    service.addStock("PHONE-7", 5);
+
+    var reservation = service.reserve(
+            "PHONE-7", 2, "concurrent-state-test"
+    );
+
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    CountDownLatch start = new CountDownLatch(1);
+
+    Future<String> confirm = pool.submit(() -> {
+        start.await();
+        try {
+            return service.confirm(reservation.getId()).getStatus();
+        } catch (IllegalStateException e) {
+            return "REJECTED";
+        }
+    });
+
+    Future<String> cancel = pool.submit(() -> {
+        start.await();
+        try {
+            return service.cancel(reservation.getId()).getStatus();
+        } catch (IllegalStateException e) {
+            return "REJECTED";
+        }
+    });
+
+    start.countDown();
+
+    String confirmResult = confirm.get(10, TimeUnit.SECONDS);
+    String cancelResult = cancel.get(10, TimeUnit.SECONDS);
+
+    pool.shutdownNow();
+
+    var finalReservation = reservations.findById(reservation.getId())
+            .orElseThrow();
+
+    assertTrue(
+            "CONFIRMED".equals(finalReservation.getStatus())
+            || "CANCELLED".equals(finalReservation.getStatus())
+    );
+
+    assertTrue(
+            "CONFIRMED".equals(confirmResult)
+            || "CANCELLED".equals(cancelResult)
+    );
+
+    var stock = service.stock("PHONE-7");
+
+    if ("CONFIRMED".equals(finalReservation.getStatus())) {
+        assertEquals(3, stock.getAvailable());
+        assertEquals(2, stock.getReserved());
+    } else {
+        assertEquals(5, stock.getAvailable());
+        assertEquals(0, stock.getReserved());
+    }
+}
+
 }

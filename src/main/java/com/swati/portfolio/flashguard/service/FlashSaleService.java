@@ -83,7 +83,7 @@ public class FlashSaleService {
     @Transactional
     public Reservation confirm(Long id) {
 
-        Reservation reservation = reservations.findById(id)
+        Reservation reservation = reservations.findByIdForUpdate(id)
                 .orElseThrow(() -> new NoSuchElementException("Reservation not found"));
 
         if ("CONFIRMED".equals(reservation.getStatus())) {
@@ -103,7 +103,7 @@ public class FlashSaleService {
     @Transactional
     public Reservation cancel(Long id) {
 
-        Reservation reservation = reservations.findById(id)
+        Reservation reservation = reservations.findByIdForUpdate(id)
                 .orElseThrow(() -> new NoSuchElementException("Reservation not found"));
 
         if ("HELD".equals(reservation.getStatus())) {
@@ -125,8 +125,10 @@ public class FlashSaleService {
     @Transactional
     public void expireHolds() {
 
-        for (Reservation reservation :
-                reservations.findByStatusAndExpiresAtBefore("HELD", Instant.now())) {
+        List<Reservation> expired =
+                reservations.findExpiredHoldsForUpdate(Instant.now());
+
+        for (Reservation reservation : expired) {
 
             int released = inventory.release(
                     reservation.getSku(),
