@@ -232,4 +232,57 @@ void concurrentConfirmAndCancelCannotBothChangeReservation() throws Exception {
     }
 }
 
+@Test
+void concurrentRequestsWithSameIdempotencyKeyReserveOnlyOnce()
+        throws Exception {
+
+    service.addStock("PHONE-8", 10);
+
+    int requestCount = 20;
+
+    ExecutorService pool =
+            Executors.newFixedThreadPool(requestCount);
+
+    CountDownLatch start = new CountDownLatch(1);
+
+    var tasks = new java.util.ArrayList<Future<Long>>();
+
+    for (int i = 0; i < requestCount; i++) {
+
+        tasks.add(pool.submit(() -> {
+
+            start.await();
+
+            var reservation = service.reserve(
+                    "PHONE-8",
+                    2,
+                    "same-concurrent-key"
+            );
+
+            return reservation.getId();
+        }));
+    }
+
+    start.countDown();
+
+    java.util.Set<Long> reservationIds =
+            new java.util.HashSet<>();
+
+    for (var task : tasks) {
+        reservationIds.add(task.get(20, TimeUnit.SECONDS));
+    }
+
+    pool.shutdownNow();
+
+    assertEquals(1, reservationIds.size());
+
+    var stock = service.stock("PHONE-8");
+
+    assertEquals(8, stock.getAvailable());
+    assertEquals(2, stock.getReserved());
+
+    assertEquals(1, reservations.count());
+}
+
+
 }

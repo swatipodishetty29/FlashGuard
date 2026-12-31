@@ -7,6 +7,9 @@ import com.swati.portfolio.flashguard.repo.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.time.Duration;
@@ -17,12 +20,16 @@ public class FlashSaleService {
 
     private final InventoryRepository inventory;
     private final ReservationRepository reservations;
+    private final TransactionTemplate transactionTemplate;
 
     public FlashSaleService(
             InventoryRepository inventory,
-            ReservationRepository reservations) {
+            ReservationRepository reservations,
+            PlatformTransactionManager transactionManager) {
+
         this.inventory = inventory;
         this.reservations = reservations;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     @Transactional
@@ -40,7 +47,6 @@ public class FlashSaleService {
                 .orElseThrow(() -> new NoSuchElementException("Unknown SKU: " + sku));
     }
 
-    @Transactional
     public Reservation reserve(String sku, int quantity, String key) {
 
         if (quantity < 1 || quantity > 20) {
@@ -51,7 +57,37 @@ public class FlashSaleService {
             throw new IllegalArgumentException("Idempotency-Key is required");
         }
 
-        Optional<Reservation> prior = reservations.findByIdempotencyKey(key);
+        try {
+            return transactionTemplate.execute(status ->
+                    reserveInTransaction(sku, quantity, key)
+            );
+
+        } catch (DataIntegrityViolationException ex) {
+
+            Reservation existing = transactionTemplate.execute(status ->
+                    reservations.findByIdempotencyKey(key).orElse(null)
+            );
+
+            if (existing == null) {
+                throw ex;
+            }
+
+            if (!existing.getSku().equals(sku)
+                    || existing.getQuantity() != quantity) {
+                throw new IllegalArgumentException(
+                        "Idempotency key already used with a different request"
+                );
+            }
+
+            return existing;
+        }
+    }
+
+    private Reservation reserveInTransaction(
+            String sku, int quantity, String key) {
+
+        Optional<Reservation> prior =
+                reservations.findByIdempotencyKey(key);
 
         if (prior.isPresent()) {
             Reservation existing = prior.get();
@@ -67,7 +103,9 @@ public class FlashSaleService {
         }
 
         if (inventory.reserve(sku, quantity) != 1) {
-            throw new IllegalStateException("Insufficient inventory or unknown SKU");
+            throw new IllegalStateException(
+                    "Insufficient inventory or unknown SKU"
+            );
         }
 
         return reservations.save(
@@ -84,7 +122,8 @@ public class FlashSaleService {
     public Reservation confirm(Long id) {
 
         Reservation reservation = reservations.findByIdForUpdate(id)
-                .orElseThrow(() -> new NoSuchElementException("Reservation not found"));
+                .orElseThrow(() ->
+                        new NoSuchElementException("Reservation not found"));
 
         if ("CONFIRMED".equals(reservation.getStatus())) {
             return reservation;
@@ -104,7 +143,8 @@ public class FlashSaleService {
     public Reservation cancel(Long id) {
 
         Reservation reservation = reservations.findByIdForUpdate(id)
-                .orElseThrow(() -> new NoSuchElementException("Reservation not found"));
+                .orElseThrow(() ->
+                        new NoSuchElementException("Reservation not found"));
 
         if ("HELD".equals(reservation.getStatus())) {
 
