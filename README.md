@@ -11,6 +11,43 @@ A runnable Java 21 / Spring Boot reference backend demonstrating inventory corre
 * PostgreSQL Docker setup, H2 test profile, Actuator health endpoint.
 * JUnit concurrency test: 100 simultaneous attempts against 10 units; asserts exactly 10 successful reservations and no overselling.
 
+## Architecture
+
+FlashGuard follows a layered architecture within a single deployable Spring Boot application.
+
+```text
+             Client (Postman / cURL)
+                       |
+                       v
+              REST API Controller
+                       |
+                       v
+                Service Layer
+          (FlashSaleService)
+                       |
+            +----------+----------+
+            |                     |
+            v                     v
+     Inventory Repository  Reservation Repository
+            |                     |
+            +----------+----------+
+                       |
+                       v
+                Database
+              (H2 / PostgreSQL)
+```
+
+### Key design considerations
+
+- **Atomic inventory updates:** Prevent overselling during concurrent reservation attempts.
+- **Idempotency:** Avoid duplicate reservations when clients retry requests.
+- **Pessimistic locking:** Protect reservation state transitions.
+- **Reservation expiry:** Release inventory held by expired reservations.
+- **Transaction management:** Maintain consistency across database operations.
+
+```
+
+
 ## Architecture and scope
 
 This repository is a **single deployable modular service** with clear inventory and reservation boundaries. It is intentionally not misrepresented as three independently deployed microservices. A production evolution can extract Order, Inventory and Payment services, add a transactional outbox + Kafka, and integrate a real payment provider. The current `confirm` endpoint simulates the post-payment confirmation boundary; it does not charge money.
