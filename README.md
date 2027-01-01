@@ -46,8 +46,6 @@ FlashGuard follows a layered architecture within a single deployable Spring Boot
 - **Transaction management:** Maintain consistency across database operations.
 
 ```
-
-
 ## Architecture and scope
 
 This repository is a **single deployable modular service** with clear inventory and reservation boundaries. It is intentionally not misrepresented as three independently deployed microservices. A production evolution can extract Order, Inventory and Payment services, add a transactional outbox + Kafka, and integrate a real payment provider. The current `confirm` endpoint simulates the post-payment confirmation boundary; it does not charge money.
