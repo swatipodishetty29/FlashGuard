@@ -1,4 +1,4 @@
-# FlashGuard — Distributed Flash-Sale Inventory Reservation
+# FlashGuard — Distributed Flash-Sale Inventory Reservation System
 
 A runnable Java 21 / Spring Boot reference backend demonstrating inventory correctness under concurrent purchase attempts.
 
