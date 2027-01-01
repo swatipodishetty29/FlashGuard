@@ -1,9 +1,11 @@
+
 spring:
- datasource:
-  url: jdbc:h2:mem:flashguard;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
-  driver-class-name: org.h2.Driver
-  username: sa
- jpa:
-  hibernate:
-   ddl-auto: create-drop
-  open-in-view: false
+  datasource:
+    url: ${TEST_DATASOURCE_URL:jdbc:h2:mem:flashguard;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
+    driver-class-name: ${TEST_DATASOURCE_DRIVER:org.h2.Driver}
+    username: ${TEST_DATASOURCE_USERNAME:sa}
+    password: ${TEST_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
