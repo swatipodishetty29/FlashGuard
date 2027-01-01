@@ -36,10 +36,11 @@ Health: http://localhost:8080/actuator/health
 ## API quick start
 
 ```bash
-# 1. Create inventory
+
+# 1. Add inventory
 curl -X POST http://localhost:8080/api/inventory \
   -H "Content-Type: application/json" \
-  -d '{"sku":"IPHONE-15","available":10}'
+  -d '{"sku":"IPHONE-15","quantity":10}'
 
 # 2. Create a reservation
 curl -X POST http://localhost:8080/api/reservations \
@@ -47,8 +48,13 @@ curl -X POST http://localhost:8080/api/reservations \
   -H "Idempotency-Key: order-001" \
   -d '{"sku":"IPHONE-15","quantity":1}'
 
-# 3. Confirm reservation (replace {reservationId} with the returned ID)
-curl -X POST http://localhost:8080/api/reservations/{reservationId}/confirm
+# 3. Confirm the reservation
+# Replace 1 with the actual ID returned in step 2.
+curl -X POST http://localhost:8080/api/reservations/1/confirm
+
+# 4. Check inventory
+curl http://localhost:8080/api/inventory/IPHONE-15
+
 ```
 
 Reservation holds expire after five minutes. In real deployments, configure expiry, database credentials, TLS, authentication, rate limits, migrations (Flyway), observability and backup policies.
